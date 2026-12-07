@@ -669,6 +669,31 @@ genTests = (type) ->
       obj = {x:'a'}
       assert.throws -> type.apply obj, [{p:['toString', 'name'], oi:'oops'}]
 
+    it 'rejects reaching Object.prototype when a sibling owns a prototype-named key', ->
+      assert.throws -> type.apply {a: {constructor: 0, b: {}}},
+        [{p:['a', 'b', 'constructor', 'prototype', 'polluted'], oi:'oops'}]
+      assert.strictEqual {}.polluted, undefined
+
+    it 'rejects reaching Object.prototype below an inserted prototype-named key', ->
+      op = [
+        {p:['a'], oi:{constructor: 0, b: {}}}
+        {p:['a', 'b', 'constructor', 'prototype', 'polluted'], oi:'oops'}
+      ]
+      assert.throws -> type.apply {}, op
+      assert.strictEqual {}.polluted, undefined
+
+    it 'allows operating on an own key that shadows a prototype name', ->
+      doc = {constructor: {prototype: {}}}
+      result = type.apply doc, [{p:['constructor', 'prototype', 'x'], oi:'b'}]
+      assert.strictEqual result.constructor.prototype.x, 'b'
+      assert.strictEqual {}.x, undefined
+
+    it 'throws a controlled error descending through a null or primitive element', ->
+      assert.throws (-> type.apply {x: null}, [{p:['x', 'y'], oi:'z'}]),
+        /Referenced element not an object/
+      assert.throws (-> type.apply {x: 'a'}, [{p:['x', 'y'], oi:'z'}]),
+        /Referenced element not an object/
+
     it 'throws when the insertion key is a number', ->
       assert.throws -> type.apply {'1':'a'}, [{p:[2], oi: 'a'}]
 
